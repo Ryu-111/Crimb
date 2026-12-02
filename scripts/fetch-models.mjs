@@ -21,12 +21,8 @@ async function exists(p) {
 await mkdir(join(outDir, 'wasm'), { recursive: true })
 await mkdir(join(outDir, 'models'), { recursive: true })
 
-for (const f of [
-  'vision_wasm_internal.js',
-  'vision_wasm_internal.wasm',
-  'vision_wasm_nosimd_internal.js',
-  'vision_wasm_nosimd_internal.wasm',
-]) {
+// FilesetResolver.forVisionTasks(wasm) が読むのはこの 2 つだけ（1.2 系で nosimd 版は同梱されなくなった）
+for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) {
   await copyFile(join(wasmSrc, f), join(outDir, 'wasm', f))
 }
 console.log('[fetch-models] wasm copied')

@@ -22,7 +22,7 @@
   "dependencies": {
     "@capacitor/core": "^8.6.3",
     "@capacitor/filesystem": "^8.1.6",
-    "@capacitor/share": "^8.0.3",
+    "@capacitor/share": "^9.0.2",
     "@mediapipe/tasks-vision": "^1.2.3",
     "chart.js": "^4.6.2",
     "dexie": "^4.4.7",

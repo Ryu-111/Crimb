@@ -11,7 +11,49 @@
 - 数値（精度など）は、測った方法と一緒に書く。測っていない数値は書かない
 - ユーザーの動画や個人データの中身はここに書かない（置き場所だけ書く）
 
-## 現在（2026-10-18 更新: Claude Code・夜間の自律作業）
+## 現在（2026-12-13 更新: Claude Code・3D 化のアーキテクチャ検討。コードの変更なし）
+
+ブランチ `claude/arch-3d-handoff`（このメモだけ）。npm のチェックは走らせていない（Raspberry Pi 上で node_modules なし。変更は docs のみ）。
+続きはユーザーの Mac（M1 Pro 16GB）の Claude Code が引き継ぐ。ユーザーの端末は Galaxy S24（日本版なら Snapdragon 8 Gen 3。実機で未確認）。
+
+### 決めたこと（方針。まだ実装していない）
+
+- **スマホの複数レンズの視差は使わない**。レンズ間隔 1〜2cm・壁まで 4m だと、10cm 出たホールドで視差の差は約 0.13px（計算: Δd = f·B·ΔZ / Z²、f≈1,400px@1080p、B=1.5cm）。測れない。S24 で物理カメラを同時に開けるかも未確認
+- 代わりに **登る前の「壁スキャン」**（壁から 3〜4m で 5〜10 秒横に歩いて撮る）で基線をメートル単位にする。同じ式で 1.5m 歩けば約 13px
+- 複数画像の 3D は **Depth Anything 3**（DA3-SMALL・DA3METRIC-LARGE は Apache-2.0。DA3-LARGE は CC-BY-NC なので使わない）。Depth Pro / Depth Pro 2（Apple、研究用ライセンスと報じられている。原文未確認）は比較の基準としてだけ使う
+- 実寸の尺度は、APK なら **ARCore**（IMU 込みのカメラ位置と Depth API）で取るのが本命。PWA では使えない
+- 人の写った動画は外に出さない。外に出すとしても壁スキャンのコマだけ（方針の変更はユーザー判断待ち）
+- 狙う新しい指標: 手足の 3D 接触点、**腰と壁の距離**
+
+### 役割分担の案
+
+| どこで | 何を |
+|---|---|
+| S24（端末） | 2D 姿勢（GPU 化）、ARCore の壁スキャン、指標 |
+| Mac（M1） | 当面はモデル比較の実験。良ければ Tailscale 経由の自分専用推論サーバー（後回しの処理向け） |
+| クラウド GPU（Modal など） | 他人に配る段階になってから。費用は実測していない |
+
+Raspberry Pi 4（このメモを書いた機械）は推論に使わない（4GB・アクセラレータなし）。
+
+### 次の一手（Mac の Claude Code 向け）
+
+1. **実験環境（Mac）**: コミットしない場所（`test-fixtures/private/exp/3d/` など）に Python 環境と比較スクリプトを作る
+   - DA3（multi-view / DA3METRIC 単画像）を PyTorch MPS で（`PYTORCH_ENABLE_MPS_FALLBACK=1`）
+   - Depth Pro 2 は Core ML 版があると報じられている。ライセンスを原文で確認してから実験だけに使う
+   - 入力: ユーザーが S24 で撮る壁スキャン動画から 20〜30 コマ
+   - 出す数値: メジャーで測ったハリボテ 1 つ・ホールド 2〜3 個の出っ張りとの誤差（cm）、ホールド以外の壁の面の残差のばらつき
+2. **A: 端末推論の GPU 化（1 PR）**: `src/pose/yolo.ts:23,29` と `src/pose/depthWorker.ts:21,47` は `onnxruntime-web/wasm`・`numThreads = 1`・`executionProviders: ['wasm']`。WebGPU EP を先に試し、使えなければ wasm に戻す。S24 の Chrome と APK（WebView）で解析時間を前後比較する（WebView の WebGPU 対応は資料で未確認）
+3. S24 実機で、物理カメラの一覧（`CameraCharacteristics` の logical multi-camera）と ARCore Depth API の対応を確認する
+4. NPU（ORT の QNN EP / LiteRT）は 2 の結果を見てから。APK・Snapdragon 限定になる
+
+### 判断待ち（ユーザー）
+
+- 「動画やユーザーデータを外部に送らない」を「壁スキャンのコマだけ、選んだ人だけ」に緩めるか
+- 商用の可能性（Depth Pro 2・DA3-LARGE を使えるかが決まる）
+- 撮影手順に壁スキャンを足してよいか
+- 壁スキャン動画とメジャーの実測（ユーザーに依頼済み。置き場所は `test-fixtures/private/`）
+
+## 前回までの記録（2026-10-18: Claude Code・夜間の自律作業）
 
 ### 追う人の取り違え（#34、マージ済み。ブランチ `claude/fix-climber-tracking-e73faf`。最後に通したチェック: lint・typecheck・test・build・e2e @pose（garrett / eric）、2026-10-18 13:20 JST）
 

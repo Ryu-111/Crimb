@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Capacitor は core / cli / android / プラグインの版を揃えないと npm ci が peer の衝突で失敗する（#52・#53）。major も 1 つの PR にまとめる
+      capacitor:
+        patterns: ["@capacitor/*"]
       minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
@@ -15,7 +18,3 @@ updates:
     directory: /android
     schedule:
       interval: monthly
-    ignore:
-      # Gradle 9.6+ は Capacitor が使う Android Gradle Plugin 8.x と非互換（PR #6）。Capacitor の対応後に外す
-      - dependency-name: gradle-wrapper
-        update-types: [version-update:semver-major]

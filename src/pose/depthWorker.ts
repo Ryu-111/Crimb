@@ -1,5 +1,6 @@
 // 写真 1 枚の奥行き推定を Web Worker で行う（数秒かかるので画面を止めない）
 import * as ort from 'onnxruntime-web/wasm'
+import { configureOrt } from './threads'
 
 /** Depth Anything V2 Small（Apache-2.0）の int8 量子化版。約 27MB。初回だけダウンロードし、以降は SW がキャッシュから返す */
 export const DEPTH_MODEL_URL =
@@ -17,8 +18,8 @@ export type DepthMessage =
   | { type: 'done'; depth: Float32Array; width: number; height: number }
   | { type: 'error'; message: string }
 
-// GitHub Pages は cross-origin isolation を設定できず SharedArrayBuffer が使えないので 1 スレッド
-ort.env.wasm.numThreads = 1
+// Worker は assets/ にあるので、アプリの置き場所は 1 つ上
+configureOrt(ort.env, new URL('../', self.location.href).href)
 
 const post = (m: DepthMessage, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer)
 

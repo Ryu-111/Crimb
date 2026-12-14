@@ -20,15 +20,15 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         if: github.event.action != 'closed'
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
         if: github.event.action != 'closed'
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         if: github.event.action != 'closed'
         with:
           path: public/mediapipe/models
@@ -41,7 +41,7 @@ jobs:
         # プレビューは本番と同じオリジンなので、IndexedDB を分けて本番の記録・動画に触れない
         env:
           VITE_DB_NAME: crimb-preview-${{ github.event.pull_request.number }}
-      - uses: rossjrw/pr-preview-action@ffa7509e91a3ec8dfc2e5536c4d5c1acdf7a6de9 # v1.8.1
+      - uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1.8.2
         with:
           source-dir: dist
           preview-branch: gh-pages

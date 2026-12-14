@@ -24,17 +24,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           lfs: true
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: 合成クライマーでの解析テスト
         run: npx vitest run src/analysis
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: public/mediapipe/models
           key: mediapipe-model-v1
@@ -45,7 +45,7 @@ jobs:
       - name: 実動画での解析 (test-fixtures/)
         # 動画が未配置ならテスト 0 件で成功扱い（合成データのテストは上のステップで実行済み）
         run: npx playwright test --grep @pose --project android --pass-with-no-tests
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pose-results

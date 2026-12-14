@@ -10,6 +10,9 @@ updates:
         patterns: ["@capacitor/*"]
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # scripts/vision-local.mjs がバンドルのハッシュでログ送信の除去を確認している。上げるときは送信経路を確かめて手で更新する
+      - dependency-name: "@mediapipe/tasks-vision"
   - package-ecosystem: github-actions
     directory: /
     schedule:

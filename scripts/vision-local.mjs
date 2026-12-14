@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-// MediaPipe Tasks Vision 1.2.3. 更新時は送信経路を再確認するまで配信しない。
+// MediaPipe Tasks Vision 1.2.3（package.json で固定）。更新時は送信経路を再確認するまで配信しない。
 export function localVision() {
   const source = readFileSync(new URL('../node_modules/@mediapipe/tasks-vision/vision_bundle.mjs', import.meta.url), 'utf8')
   const digest = createHash('sha256').update(source).digest('hex')

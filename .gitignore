@@ -26,3 +26,6 @@ CLAUDE-SECURITY-*/
 test-fixtures/private/
 # YOLO-pose のモデルは scripts/export-yolo.sh で公式の重みから変換する（コミットしない）
 public/models/
+
+# yomiyasu（日本語推敲スキル）の作業フォルダ
+.yomiyasu/

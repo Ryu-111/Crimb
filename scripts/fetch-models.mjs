@@ -1,5 +1,5 @@
 // MediaPipe の wasm とポーズ推定モデルを public/mediapipe/ に配置する。
-// wasm は node_modules からコピー、モデルはダウンロード（失敗してもビルドは止めず、実行時に CDN へフォールバック）。
+// wasm は node_modules からコピー、モデルはダウンロード（実行時は同梱分だけを使用）。
 import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,6 +37,6 @@ if (await exists(modelPath)) {
     await writeFile(modelPath, Buffer.from(await res.arrayBuffer()))
     console.log('[fetch-models] model downloaded')
   } catch (e) {
-    console.warn(`[fetch-models] model download failed (${e.message}); the app will fall back to the CDN at runtime`)
+    throw new Error(`[fetch-models] model download failed (${e.message})`)
   }
 }

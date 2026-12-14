@@ -53,6 +53,15 @@ async fn security_headers(req: Request, next: Next) -> Response {
         header::X_FRAME_OPTIONS,
         HeaderValue::from_static("SAMEORIGIN"),
     );
+    // cross-origin isolation。SharedArrayBuffer が使え、onnxruntime-web を複数スレッドで動かせる（src/pose/threads.ts）
+    h.insert(
+        "cross-origin-opener-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    h.insert(
+        "cross-origin-embedder-policy",
+        HeaderValue::from_static("require-corp"),
+    );
     res
 }
 
@@ -142,6 +151,11 @@ mod tests {
         assert_eq!(res.status(), StatusCode::OK);
         assert_eq!(res.headers()[header::CONTENT_ENCODING], "gzip");
         assert_eq!(res.headers()[header::CACHE_CONTROL], "private, no-store");
+        assert_eq!(res.headers()["cross-origin-opener-policy"], "same-origin");
+        assert_eq!(
+            res.headers()["cross-origin-embedder-policy"],
+            "require-corp"
+        );
         assert!(
             res.headers()[header::CONTENT_SECURITY_POLICY]
                 .to_str()

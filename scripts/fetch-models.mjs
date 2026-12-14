@@ -1,4 +1,4 @@
-// MediaPipe の wasm とポーズ推定モデルを public/mediapipe/ に配置する。
+// MediaPipe の wasm とポーズ推定モデルを public/mediapipe/ に、onnxruntime-web の wasm を public/ort/ に配置する。
 // wasm は node_modules からコピー、モデルはダウンロード（実行時は同梱分だけを使用）。
 import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -26,6 +26,13 @@ for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) {
   await copyFile(join(wasmSrc, f), join(outDir, 'wasm', f))
 }
 console.log('[fetch-models] wasm copied')
+
+// onnxruntime-web の wasm。バンドルに入れると、複数スレッドのときに Worker がアプリ本体を読んで落ちるので別ファイルで配る（src/pose/threads.ts）
+const ortSrc = join(root, 'node_modules/onnxruntime-web/dist')
+await mkdir(join(root, 'public/ort'), { recursive: true })
+for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
+  await copyFile(join(ortSrc, f), join(root, 'public/ort', f))
+}
 
 const modelPath = join(outDir, 'models/pose_landmarker_lite.task')
 if (await exists(modelPath)) {

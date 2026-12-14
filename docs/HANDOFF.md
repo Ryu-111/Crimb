@@ -11,7 +11,18 @@
 - 数値（精度など）は、測った方法と一緒に書く。測っていない数値は書かない
 - ユーザーの動画や個人データの中身はここに書かない（置き場所だけ書く）
 
-## 現在（2026-12-14 更新: Mac での深度推定実験）
+## 現在（2026-12-15 更新: 推定の複数スレッド化）
+
+ブランチ `claude/wasm-threads`。crimb-serve（server/）に COOP/COEP を付け、cross-origin isolation のときだけ onnxruntime-web（YOLO・深度）を CPU の数（上限 4）のスレッドで動かす（`src/pose/threads.ts`）。GitHub Pages は従来どおり 1 スレッド。ort の wasm と Worker 用 .mjs は `public/ort/`（fetch-models が置く）から読む。バンドル内の wasm を使うと Worker が `document is not defined` で落ちたため。
+
+- 測り方: `test-fixtures/private/new/pw-threads.config.ts`（Git 管理外）で e2e/pose-regression.spec.ts を実行。1 スレッド = vite preview、複数 = crimb-serve 18784。M1、2026-12-15
+- 結果: eric 2.4 → 1.9 分、garrett 1.2 → 1.1 分。検出率・手・足は完全一致（eric 0.935・10/11、garrett 0.983・6/10）。MediaPipe 側は変わらないので短縮は YOLO 分だけ
+- YOLO26n / YOLO26s / RTMO-s の比較（`scripts/compare-pose-models.py`、ブランチ `claude/pose-model-compare` に WIP）: RTMO-s は 1 回 310〜370ms（YOLO11n の約 10 倍）で不採用。YOLO26n は速さ同じ・動画で増減あり。アプリ上の比較が次
+- 判断済み（2026-12-15 ユーザー）: 動画・解析データを **自分の Tailscale tailnet 内の Mac にだけ** 送ってよい。tailnet の外（Funnel・クラウド）は不可
+- 次の一手: Mac 側の Rust 推論サーバー（動画を受けて Core ML で解析し、3D ビューアの一覧に登録）
+- チェック: lint / typecheck / test 111 件 / build / e2e --grep-invert @pose 8 件 / cargo fmt・clippy・test
+
+## 前回（2026-12-14: Mac での深度推定実験）
 
 ブランチ `claude/arch-3d-handoff`（PR なし）。noddy の `test-fixtures/private/exp/3d/` に実験環境と README（Git 管理外）。MediaPipe 1.2.3 のログ送信クラスを除去し、実行時の姿勢推定CDNフォールバックを廃止。scripts/vision-local.mjs は未確認の版でビルドを止める。lint、typecheck、test 108件、build、e2e --grep-invert @pose 8件通過。
 

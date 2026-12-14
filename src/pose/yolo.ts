@@ -1,5 +1,6 @@
 // YOLO11n-pose（Ultralytics, AGPL-3.0）で人を探す。MediaPipe が見失う後ろ向き・暗い服・小さく写る人の補助に使う（src/analysis/hybrid.ts）
 import * as ort from 'onnxruntime-web/wasm'
+import { configureOrt } from './threads'
 import type { Landmark } from '../analysis/types'
 import { cocoToMediapipe, decodeYolo, type YoloPerson } from '../analysis/hybrid'
 import { cutOff, pickPerson } from '../analysis/person'
@@ -19,8 +20,7 @@ const ROI_SCALE = 1.6
 let session: Promise<ort.InferenceSession> | null = null
 
 function load(): Promise<ort.InferenceSession> {
-  // GitHub Pages は cross-origin isolation を設定できず SharedArrayBuffer が使えないので 1 スレッド
-  ort.env.wasm.numThreads = 1
+  configureOrt(ort.env, document.baseURI)
   session ??= fetch(new URL(MODEL_PATH, document.baseURI).href)
     .then((res) => {
       if (!res.ok) throw new Error(`YOLO のモデルを取得できませんでした (${res.status})`)

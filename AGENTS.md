@@ -65,6 +65,15 @@ Claude Code では [pstack](https://github.com/cursor/plugins/tree/main/pstack)�
 - 既定で Grok などに振り分ける手順は、Claude Code ではセッションのモデルで動く。`/pstack:setup-pstack` は Claude Code では何も設定しない
 - Codex では使えない
 
+## 日本語の推敲（yomiyasu）
+
+[yomiyasu](.claude/skills/yomiyasu/SKILL.md)（MIT。`.claude/skills/yomiyasu/` に同梱。Codex は `~/.codex/skills/yomiyasu`）で推敲する。
+
+- 対象: PR の本文、`docs/` の文章（HANDOFF・TASKS・README）、UI の日本語文言
+- 対象外: コード・識別子・コミットの件名、作業の報告
+- 意味・数値・条件は変えない。用語の許可・要確認リストを作るなら `.yomiyasu-words/`（allow.txt / flag.txt）に置く
+- 作業フォルダ `.yomiyasu/` はコミットしない（`.gitignore` 済み）
+
 ## セキュリティ確認（Claude Security）
 
 Claude Code では [claude-security](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/claude-security) プラグインが自動で有効になる（`.claude/settings.json`）。プラグイン本体はライセンス上リポジトリに複製しない。

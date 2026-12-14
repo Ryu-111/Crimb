@@ -19,6 +19,7 @@
 | ビルド | `npm run build` |
 | E2E | `npm run build && npm run e2e -- --grep-invert @pose` |
 | APK 用同期 | `npm run cap:sync`（ビルドは Actions の `android.yml`） |
+| 配信（Rust） | `npm run build && cargo run --release --manifest-path server/Cargo.toml -- dist`（127.0.0.1:18783。`CRIMB_ROUTES=routes.json` で一覧の URL だけ配信） |
 
 **コミット前に必ず `npm run lint && npm run typecheck && npm test && npm run build` を通すこと。**
 UI を変えたら E2E（`e2e/app.spec.ts`）も更新・実行する。
@@ -39,6 +40,7 @@ src/
   routes/     画面（HashRouter）。Home / NewSession / Analyze / Result / Problem（同一課題の比較） / Growth / Settings
   components/ VideoOverlay（骨格描画）, Timeline, MoveList, MetaFields（課題情報の入力・GRADES/ANGLES）, MetricGrid, AdviceList, Thumb
   lib/        draft（撮影〜保存までの一時状態）, format（指標の表示定義 METRICS）
+server/       Rust の静的配信サーバー crimb-serve（axum。127.0.0.1 のみ、外部通信を禁じる CSP。`cargo test`）
 e2e/          Playwright。@pose タグは実動画の解析回帰（test-fixtures/）
 android/      Capacitor Android プロジェクト
 ```

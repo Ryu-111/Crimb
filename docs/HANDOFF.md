@@ -11,16 +11,57 @@
 - 数値（精度など）は、測った方法と一緒に書く。測っていない数値は書かない
 - ユーザーの動画や個人データの中身はここに書かない（置き場所だけ書く）
 
-## 現在（2026-12-13 更新: Claude Code・3D 化のアーキテクチャ検討。コードの変更なし）
+## 現在（2026-12-14 更新: Mac での深度推定実験）
 
-ブランチ `claude/arch-3d-handoff`（このメモだけ）。npm のチェックは走らせていない（Raspberry Pi 上で node_modules なし。変更は docs のみ）。
-続きはユーザーの Mac（M1 Pro 16GB）の Claude Code が引き継ぐ。ユーザーの端末は Galaxy S24（日本版なら Snapdragon 8 Gen 3。実機で未確認）。
+ブランチ `claude/arch-3d-handoff`（PR なし）。noddy の `test-fixtures/private/exp/3d/` に実験環境と README（Git 管理外）。MediaPipe 1.2.3 のログ送信クラスを除去し、実行時の姿勢推定CDNフォールバックを廃止。scripts/vision-local.mjs は未確認の版でビルドを止める。lint、typecheck、test 108件、build、e2e --grep-invert @pose 8件通過。
 
+最新は PORTAL.md。Tailscale 8783 の一覧から解析済み3本と端末内の新規解析を選択。詳細版は portal/detail.html。portal/test.cjs で新規2秒10コマ・既存3本の閲覧・指荷重と腱張力の切替を確認。修正後の試験で外部リクエストとPOSTは0件。次は未登録の壁・動画での荷重解析への接続。新規は骨格・手指のみ。
+
+前版は hands/joint/view.html（JOINT.md、Git管理外）。配信用 tension.html に反映。6ホールド575手コマで同時最適化。固定対応1966点の指腹目標との距離中央値14.34→9.89mm。共通1535手コマの保留753→742。test_joint.py、Chrome 390/1440px verify_joint.cjs と Tailscale経由 verify_joint_remote.cjs 通過。次は個別指の正解ラベルと別視点で検証。
+
+前版は hands/v2/view.html（RIGHT.md、Git管理外）。配信用 tension.html に反映。右手の反転・指先軸推定、指別時系列判定、遮蔽時の指腹中心を追加。共通1530手コマで保留880→752、右手追加15点の目視位置との平均距離4.94→4.77px（原寸）。test_right.py、Chrome 390/1440px verify_right.cjs と Tailscale経由 verify_right_remote.cjs 通過。次は握り方の正解ラベルと別視点による奥行き検証。
+
+前版は hands/view.html（HANDS.md、Git管理外）。配信用 tension.html に反映。手専用モデル＋3D IK採用307手コマ。条件固定後の追加目視14点で指先代表位置の平均誤差3.84→3.10px（原寸）、共通1528手コマで保留921→883。test_hand.py、Chrome 390/1440px verify_hand.cjs と Tailscale経由 verify_hand_remote.cjs 通過。次は右手と奥行きの独立評価。
+
+前版は hands/previous.html（TENSION.md、Git管理外）。同一保持内で補助指と前後の角度を集計し保留994→921/1528手コマ。深指屈筋腱の投影等価張力は摩擦0.8で147手コマ。test_tension.py、Tailscale Serve 8783経由のChrome 390/1440px verify_tension.cjs通過（同じMac）。次は別端末と独立正解で検証。停止手順はTENSION.md。
+
+前版は tendon.html（TENDON.md、Git管理外）。投影角・指別の曲げ連動を接触候補に反映。前後7コマ中4以上一致で接触候補1528手コマ中オープン377、ハーフカチ157、保留994。test_finger.py、test_tendon.py、Chrome 390/1440px verify_tendon.cjs 通過。次は近接映像との照合。腱張力と分類精度は未検証。
+
+前版は grip.html（GRIP.md、Git管理外）。DA3METRIC-LARGE固定で正面と仮定側面を使用。低信頼指先77点を24手コマで推定。荷重入力あり1312手コマで摩擦係数0.5/0.8/1.1別の配分採択176/451/562（摩擦円錐・合力・モーメント残差等で選別、精度ではない）。test_grip.py、Chrome 390/1440px verify_grip.cjs 通過。次は実形状・指別荷重の検証。左右同時解ではない。
+
+前版は distal.html（DISTAL.md、Git管理外）。test_distal.py、Chrome 390/1440px verify_distal.cjs 通過。同一動画12コマの目視ラベルに対する元画像距離中央値はMediaPipe比で指先17点13.04→4.67px、靴先21点16.09→6.92px。既存79関節は人物枠216px換算で前版2.04→2.09px。人工欠損5コマ4695点の既存推定への誤差中央値は壁座標で直線補間0.832→0.647px。次は別区間での目視評価。実遮蔽中の位置・指の奥行きは未検証。
+
+前版は bones.html（BONES.md、Git管理外）。RTMPose-M反転推定を含む融合で再構築。人物枠長辺216pxに正規化した別8コマ56点の目視位置との距離中央値3.40→2.66px。合成3Dの四肢8本の骨長標準偏差平均2.09→1.61cm（1347コマ、奥行きの真値は不明）。test_bones.py、Chrome 390/1440px verify_bones.cjs 通過。
+
+旧版は atlas.html（ATLAS.md、Git管理外）。17ブランド4707輪郭。各社12枚を加工した登録写真の再検索でメーカー1位146/204→168/204。全17社各30件・上位8件・100回でAgripp首位94回。実物の正解未確認。atlas_validate.py、atlas_compare.py、Chrome 390px verify_atlas.cjs の18条件を確認。
+
+旧5社版は market.html（MARKET.md、Git管理外）。5社3294輪郭、各社336件を100回抽出。上位8件でArtLine 23.0、Flathold 22.8、XCult 21.7。上位4件でXCult首位。実メーカー未確定。test_market.py と Chrome 390px verify_market.cjs 通過。
+
+旧2社版は series.html（SERIES.md、Git管理外）。2社2044輪郭、各ホールド4枚の上位45件でシリーズ共通性を加味。首位の相対スコアは単体集計63.1→63.4、1個ずつ除外して14/14で首位維持。正解率は未評価。test_series.py と Chrome 390px verify_series.cjs 通過。
+
+前段の実験は visual.html（VISUAL.md、Git管理外）。Flathold・Cheeta写真2044輪郭、回転縮小ぼかしの単画像120件（20〜55px）で同一切り出し1位104→108、メーカー116→116。実物の正解は未確認。test_visual.py / visual_eval.py / visual_low.py / Chrome 390px verify_visual.cjs 確認。
+
+メーカー照合版は brands.html（Git 管理外、BRANDS.md）。3D 30点にFlathold・Cheeta公式写真の色領域から抽出した輪郭1309件を追加。元動画の14個×4コマでOCRの複数コマ一致0件。test_brand.py、Chrome 390px verify_brand.cjs 通過。
+
+別ビューア mount.html（Git 管理外、MOUNT.md 参照）。fit_mount.py で右手系に補正して30点を10°刻みで再照合。輪郭・相関・ドーム比較の全条件通過0/14。裏面は仮説比較のみ。test_rear.py と Chrome verify_rear.cjs / verify_rear_phone.cjs 通過。元の course.html は変更なし。
+
+ローカル実験は surfaces.py → surface_view.py で再生成。4推定の接触法線は半径5/9pxの平面差20°以内、足先回転は15fpsの7コマ。Chrome 390pxで verify_surface / verify_transfer / verify_yellow / test_rig (.cjs) 通過。実ホールドと公開見本の対応・力の実測検証は未実施。
+Mac で元の作業ツリーの `test-fixtures/private/` の動画1本から等間隔に20コマを抽出。compare.py で DA3-SMALL（20視点一括）と DA3METRIC-LARGE（単画像）は MPS・CPU フォールバック許可で各20枚（幅154×高さ280）、Depth Pro 2 S w4 は Core ML で20枚（854×480、中央切り出し）の有限かつ各画像内で値の変化がある出力を確認。画角・単位が異なり、精度は未評価。
+
+ローカルの height/compare.html に単一視点の点群比較を保存。頭頂と足底の画像座標と頭・足首付近の深度からカメラ縦軸への投影長を4コマで試算。実身長との照合待ち。
+ローカル実験の course.html は count.py / ensemble.py で上端の線分を分割し、標本間隔4種×追加面のペナルティ3種で12通りとも4面。上端が見えることを前提に外縁は手動近似。画像と3モデルの深度から共通の直線境界を選び、各モデルの連続平面と係数平均の合成を表示。実測精度は未検証。人体は track.py → extract_body.py / crop_pose.py → fuse.py → footage.py → contacts.py → contact_view.py。旧版は baseline-body.json に保存。静止した指先・つま先と壁の色・凹凸から接触候補を取り、身長から近似した骨長と時間連続性で奥行きを最適化。候補2点未満と離壁後は距離非表示。合成モデルで1肢ずつ全編の接触制約を除外し、残り2点以上のとき除外肢の推定接触点までの長さと仮定した手足の長さの絶対差を平均。旧18.8cm→新10.2cm（同じ換算尺度）。実測精度は不明。Chrome test_rig.cjs で再生・41秒シーク・4表示・側面・壁のみ確認。最終生成は solver.py（balance.py）→ balanced_view.py。旧 contacts.py / chain_view.py の結果と区別する。固定接触候補での手足の移動を抑え、9コマ連続で2点以上の区間で重心加速度と支持力・重力、準静的な重心回りモーメントの残差を最小化。合成で1肢ずつ除外した同一2876件の平均絶対差は10.21→9.02cm、左足は8.92→9.06cm。実荷重・実寸の検証ではない。test_balance.py と test_rig.cjs 通過。14体節の質量加重平均で重心を推定。腰と体幹を半径10cm・11cmのカプセルで近似し各軸21点で最短距離を評価。壁との重なりは干渉と表示。重心の平行移動と股関節中点の壁面距離の回帰、Chrome test_rig.cjs を確認。体厚・体節配分と距離は実測未確認。
+最新のローカル再生成は detail_solver.py → loads.py → load_view.py（旧ビューア生成は不要）。手の指・かかと・つま先の方向と骨長の時間変動を制約。合成で1肢ずつ除外した2876件の平均絶対差9.02→8.98cm、右手・右足は微悪化。荷重は接触位置を集約し同じ候補への力をベクトル加算。手首・足首の外力モーメントは接触反力との外積。実測値ではない。Chrome test_rig.cjs / verify_load.cjs で動画同期・4表示・側面・荷重一覧・ピーク移動・離壁後の非表示を確認。体重や動画由来データは Git 管理外。
+課題は同じテープまたは同色ホールドで指定される。今回は手足とも黄色。最終生成は yellow_solver.py → route_view.py。route_mask.py は色領域を抽出し、隣接する2個だけ画像上で手動分割。接触候補14個中13個で合成モデルの荷重を表示。番号は初回接触推定順。verify_yellow.cjs と test_rig.cjs を確認。現在は下記の表示を使用。
+最新の実験は tape.py（strips.py）と heavy.py → fine.py → transfer.py → assemble.py で course.html を生成。英字は同じ壁から採った見本と照合し、色テープは平行な縁を持つ近接短冊を検出。候補の表示のみで課題指定は黄色のまま。姿勢2モデルの末端方向を統合し、方向差45度以上または低信頼ならモーメント等を保留。左右の鉛直支持力・反力の作用線と関節中心との距離・前腕とすねの軸角を確認可能。足底圧と実荷重は未検証。Chrome verify_transfer.cjs / verify_yellow.cjs / test_rig.cjs 通過。
+カタログ置換と足元からの連鎖: catalog/ に公開スキャン30点。match.py → baseline_dome.py → catalog_gate.py で黄色14個の可視面（輪郭・凹凸）と照合し、楕円ドームより良く説明する候補だけ置換する判定にした結果 0/14（置換なし）。chain_up.py → chain_up_view.py で接触反力と体節重量を足首→膝→股関節・手首→肘→肩へ送る準静的計算を追加。全4推定で脚から骨盤への鉛直力は両足接地コマの中央値で体重の約31〜32%、肩での釣り合い残差の中央値は約3%（ともに合成ではなく各モデル単独、加速度なし）。Chrome verify_chain / verify_surface / verify_transfer / verify_yellow / test_rig.cjs 通過。
+新しい動画2本（元の作業ツリー直下の 20261212_180849.mp4 163秒 / 20261212_182439.mp4 93秒、同じ壁）をアプリで解析: 720×1280 の VP9 WebM に変換し、`test-fixtures/private/new/pw.config.ts`（ポート4178）で e2e/pose-regression.spec.ts を実行、2026-12-13 22:12 JST。結果は test-fixtures/private/new/pose-results/。検出率 1.00 / 1.00、手 37 / 28、足 8 / 9、ムーブ 18 / 15、カメラ警告あり / あり。8等分コマの目視で腰・手首・足首は 8/8・8/8 とも正しい人の上。手足の移動数の正解は未作成（足は少なすぎる疑い）。eslint.config.js の ignores に test-fixtures/private を追加（lint 0件）。
+新しい2本を 3D ビューアでも見られるようにした（test-fixtures/private/exp/3d/runs/180849・182439 の course.html。ヘッダの選択で元動画と切替）。課題色は 180849=緑（ユーザー確認済み）・182439=紫（自動判定）。広い画面用レイアウト（layout.py）を全ビューアに適用し、Orca 内蔵ブラウザの 1440×900 で表示・解析パネル・75秒シークを確認。実験環境の .venv を Python 3.14 に移行（Core ML だけ .venv311-coreml、3.15 は onnxruntime 未配布）。180849 の荷重以降は 3.14 で再計算。Chrome verify_runs.cjs と既存5種通過。
+2026-12-14: 180849 の緑ホールドの取りこぼしを修正（route_mask_any.py の緑だけ彩度30・面積50以上に緩和）。接触区間の採用 95→161、触れたホールド 5→9（左パネルの暗い緑を含む）。フォーム診断を追加: diagnose.py（足とストレートアームの数値。肘150°以上＝伸ばす、0.33秒未満の離れは数えない）→ runs/<id>/form_notes.json（Claude が数値と動画を見て書いた文）。ビューアの UI は React + Astryx（meta/astryx 0.7.23, MIT）で作り直し、exp/3d/ui/（DESIGN.md・CLAUDE.md・AGENTS.md・skill・ESLint・Prettier）→ ui_apply.py で埋め込み。フォントは同梱で外部通信なし。headless Chromium と Orca（約620・905px幅）で表示・タブ・シークを確認。旧 verify_*.cjs は旧レイアウト前提で未更新・未実行。リポジトリの .claude/settings.json に superpowers（telemetry 無効）を追加。
 ### 決めたこと（方針。まだ実装していない）
 
 - **スマホの複数レンズの視差は使わない**。レンズ間隔 1〜2cm・壁まで 4m だと、10cm 出たホールドで視差の差は約 0.13px（計算: Δd = f·B·ΔZ / Z²、f≈1,400px@1080p、B=1.5cm）。測れない。S24 で物理カメラを同時に開けるかも未確認
 - 代わりに **登る前の「壁スキャン」**（壁から 3〜4m で 5〜10 秒横に歩いて撮る）で基線をメートル単位にする。同じ式で 1.5m 歩けば約 13px
-- 複数画像の 3D は **Depth Anything 3**（DA3-SMALL・DA3METRIC-LARGE は Apache-2.0。DA3-LARGE は CC-BY-NC なので使わない）。Depth Pro / Depth Pro 2（Apple、研究用ライセンスと報じられている。原文未確認）は比較の基準としてだけ使う
+- 複数画像の 3D は **Depth Anything 3**（DA3-SMALL・DA3METRIC-LARGE は Apache-2.0。DA3-LARGE は CC-BY-NC なので使わない）。Depth Pro 2 は[Core ML 版の条件](https://huggingface.co/apple/DepthPro2-coreml/blob/main/LICENSE)に従い個人の非商用研究に限定。製品開発は対象外
 - 実寸の尺度は、APK なら **ARCore**（IMU 込みのカメラ位置と Depth API）で取るのが本命。PWA では使えない
 - 人の写った動画は外に出さない。外に出すとしても壁スキャンのコマだけ（方針の変更はユーザー判断待ち）
 - 狙う新しい指標: 手足の 3D 接触点、**腰と壁の距離**
@@ -35,13 +76,9 @@
 
 Raspberry Pi 4（このメモを書いた機械）は推論に使わない（4GB・アクセラレータなし）。
 
-### 次の一手（Mac の Claude Code 向け）
+### 次の一手
 
-1. **実験環境（Mac）**: コミットしない場所（`test-fixtures/private/exp/3d/` など）に Python 環境と比較スクリプトを作る
-   - DA3（multi-view / DA3METRIC 単画像）を PyTorch MPS で（`PYTORCH_ENABLE_MPS_FALLBACK=1`）
-   - Depth Pro 2 は Core ML 版があると報じられている。ライセンスを原文で確認してから実験だけに使う
-   - 入力: ユーザーが S24 で撮る壁スキャン動画から 20〜30 コマ
-   - 出す数値: メジャーで測ったハリボテ 1 つ・ホールド 2〜3 個の出っ張りとの誤差（cm）、ホールド以外の壁の面の残差のばらつき
+1. 壁スキャン（横向き推奨）とハリボテ1つ・ホールド2〜3個の出っ張りの実測値が揃ったら、画角・焦点距離・実寸尺度を合わせ、壁領域と測定点を指定して誤差（cm）と壁面残差の標準偏差を計算する。現状のスクリプトは推論と保存まで。
 2. **A: 端末推論の GPU 化（1 PR）**: `src/pose/yolo.ts:23,29` と `src/pose/depthWorker.ts:21,47` は `onnxruntime-web/wasm`・`numThreads = 1`・`executionProviders: ['wasm']`。WebGPU EP を先に試し、使えなければ wasm に戻す。S24 の Chrome と APK（WebView）で解析時間を前後比較する（WebView の WebGPU 対応は資料で未確認）
 3. S24 実機で、物理カメラの一覧（`CameraCharacteristics` の logical multi-camera）と ARCore Depth API の対応を確認する
 4. NPU（ORT の QNN EP / LiteRT）は 2 の結果を見てから。APK・Snapdragon 限定になる
@@ -49,7 +86,6 @@ Raspberry Pi 4（このメモを書いた機械）は推論に使わない（4GB
 ### 判断待ち（ユーザー）
 
 - 「動画やユーザーデータを外部に送らない」を「壁スキャンのコマだけ、選んだ人だけ」に緩めるか
-- 商用の可能性（Depth Pro 2・DA3-LARGE を使えるかが決まる）
 - 撮影手順に壁スキャンを足してよいか
 - 壁スキャン動画とメジャーの実測（ユーザーに依頼済み。置き場所は `test-fixtures/private/`）
 

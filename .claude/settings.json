@@ -30,6 +30,10 @@
     "ponytail@ponytail": true,
     "context-mode@context-mode": true,
     "claude-security@claude-plugins-official": true,
-    "pstack@cursor-plugins": true
+    "pstack@cursor-plugins": true,
+    "superpowers@claude-plugins-official": true
+  },
+  "env": {
+    "SUPERPOWERS_DISABLE_TELEMETRY": "1"
   }
 }

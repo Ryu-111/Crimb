@@ -15,7 +15,15 @@ test('home shows the empty state and navigation', async ({ page }, info) => {
 })
 
 test('analyze a video, save it and see it in history', async ({ page }, info) => {
+  const thirdParty: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.protocol.startsWith('http') && url.origin !== new URL(page.url()).origin && !request.isNavigationRequest()) {
+      thirdParty.push(url.hostname)
+    }
+  })
   await page.goto('./#/new')
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', /connect-src 'self' blob: data:/)
   await page.getByPlaceholder('例: 黄色テープ 3番').fill('E2E 課題')
   await page.getByTestId('video-input').setInputFiles(video)
   await page.getByRole('button', { name: '解析スタート' }).click()
@@ -43,4 +51,5 @@ test('analyze a video, save it and see it in history', async ({ page }, info) =>
   await page.getByRole('link', { name: '履歴' }).click()
   await expect(page.getByTestId('session-list').getByText('E2E 課題')).toBeVisible()
   await page.screenshot({ path: info.outputPath('history.png') })
+  expect(thirdParty).toEqual([])
 })

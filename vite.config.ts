@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
+import { localVision } from './scripts/vision-local.mjs'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -9,7 +10,18 @@ import pkg from './package.json' with { type: 'json' }
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  optimizeDeps: { exclude: ['@mediapipe/tasks-vision'] },
   plugins: [
+    {
+      name: 'crimb-local-vision',
+      enforce: 'pre',
+      resolveId(id) {
+        if (id === '@mediapipe/tasks-vision') return '\0crimb-local-vision'
+      },
+      load(id) {
+        if (id === '\0crimb-local-vision') return localVision()
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({

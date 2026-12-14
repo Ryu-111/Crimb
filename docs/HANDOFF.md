@@ -91,6 +91,13 @@ Raspberry Pi 4（このメモを書いた機械）は推論に使わない（4GB
 
 ## 前回までの記録（2026-10-18: Claude Code・夜間の自律作業）
 
+### Capacitor 9 への更新（ブランチ `claude/capacitor-9`、2026-12-13 Claude Code）
+
+- Dependabot の #52（android 9）と #53（share 9）が別々に来て、core / cli / filesystem が 8 のままのため `npm ci` が peer の衝突で全ワークフロー失敗。@capacitor/* をまとめて 9 に上げる PR で置き換える（#52・#53 は閉じていない）
+- `npx cap migrate` で Android 側を更新（AGP 9.4.1、Gradle 9.8.2、compile/targetSdk 37、minSdk 26、Cordova 用の行の削除、edge-to-edge）。release の `minifyEnabled` は false のまま（R8 は実機で試してから）。Gradle wrapper の jar は Java がない環境なので再生成していない
+- Capacitor 9 は Node 24 以上が必要なので、ワークフローの node-version を 24 に。Dependabot に `@capacitor/*` のグループを追加し、Gradle 9 の major を止めていた ignore を外した
+- 最後に通したチェック（手元、Raspberry Pi）: npm ci・lint・typecheck・test（108 件）・build・`npx cap sync android`。APK のビルドは CI の Android APK に任せる。実機での確認（共有シートでのバックアップ書き出し、画面の上下の余白）はまだ
+
 ### 追う人の取り違え（#34、マージ済み。ブランチ `claude/fix-climber-tracking-e73faf`。最後に通したチェック: lint・typecheck・test・build・e2e @pose（garrett / eric）、2026-10-18 13:20 JST）
 
 - 原因: YOLO は見失ったとき確からしさ最大の人を選び、以後は前のコマの近くだけを見る。手前を横切った人・ビレイヤー（大きく写るので確からしさが高い）に一度乗り移ると戻らない

@@ -3,6 +3,9 @@
 //! - `crimb-serve [ROOT]`: ROOT（既定 `dist`）のファイルを配信する
 //! - `CRIMB_ROUTES=routes.json`: `{"/URL": "ファイル"}` に載ったものだけを配信する（パスは JSON からの相対）
 //! - `CRIMB_PORT`: 待ち受けポート（既定 18783）
+//! - `CRIMB_JOBS_DIR` と `CRIMB_JOB_CMD`: 動画を受け取って Mac で解析するジョブを有効にする（jobs.rs）。結果は `/jobs/<id>/` で見られる
+
+mod jobs;
 
 use std::{collections::HashMap, env, path::Path};
 
@@ -75,14 +78,23 @@ fn load_routes(path: &Path) -> Result<HashMap<String, String>, String> {
     Ok(routes)
 }
 
-fn app(root: &Path, routes: Option<(&Path, HashMap<String, String>)>) -> Router {
-    let router = match routes {
+fn app(
+    root: &Path,
+    routes: Option<(&Path, HashMap<String, String>)>,
+    jobs: Option<jobs::Jobs>,
+) -> Router {
+    let mut router = match routes {
         // 一覧にない URL は 404。ディレクトリを丸ごとは見せない
         Some((base, map)) => map.into_iter().fold(Router::new(), |r, (url, file)| {
             r.route_service(&url, ServeFile::new(base.join(file)))
         }),
         None => Router::new().fallback_service(ServeDir::new(root)),
     };
+    if let Some(j) = jobs {
+        router = router
+            .nest_service("/jobs", ServeDir::new(j.dir()))
+            .merge(jobs::router(j));
+    }
     // 画像・モデル（octet-stream）は圧縮しても縮まないので素通し
     let compress =
         DefaultPredicate::new().and(NotForContentType::const_new("application/octet-stream"));
@@ -112,11 +124,15 @@ async fn main() -> Result<(), String> {
             .map_err(|_| format!("CRIMB_PORT が不正です: {p}"))?,
         Err(_) => 18783,
     };
+    let jobs = match (env::var("CRIMB_JOBS_DIR"), env::var("CRIMB_JOB_CMD")) {
+        (Ok(dir), Ok(cmd)) => Some(jobs::Jobs::new(dir.into(), cmd.into())),
+        _ => None,
+    };
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
         .await
         .map_err(|e| e.to_string())?;
     eprintln!("crimb-serve: http://127.0.0.1:{port}/");
-    axum::serve(listener, app(Path::new(&root), routes))
+    axum::serve(listener, app(Path::new(&root), routes, jobs))
         .await
         .map_err(|e| e.to_string())
 }
@@ -147,7 +163,7 @@ mod tests {
     #[tokio::test]
     async fn serves_dir_with_headers_and_gzip() {
         let dir = fixture();
-        let res = get(app(&dir.join("www"), None), "GET", "/", true).await;
+        let res = get(app(&dir.join("www"), None, None), "GET", "/", true).await;
         assert_eq!(res.status(), StatusCode::OK);
         assert_eq!(res.headers()[header::CONTENT_ENCODING], "gzip");
         assert_eq!(res.headers()[header::CACHE_CONTROL], "private, no-store");
@@ -163,7 +179,7 @@ mod tests {
                 .contains("connect-src 'self'")
         );
 
-        let res = get(app(&dir.join("www"), None), "GET", "/m.task", true).await;
+        let res = get(app(&dir.join("www"), None, None), "GET", "/m.task", true).await;
         assert_eq!(
             res.headers()[header::CACHE_CONTROL],
             "private, max-age=86400"
@@ -176,19 +192,21 @@ mod tests {
         let dir = fixture();
         let www = dir.join("www");
         assert_eq!(
-            get(app(&www, None), "GET", "/../secret.txt", false)
+            get(app(&www, None, None), "GET", "/../secret.txt", false)
                 .await
                 .status(),
             StatusCode::NOT_FOUND
         );
         assert_eq!(
-            get(app(&www, None), "GET", "/%2e%2e/secret.txt", false)
+            get(app(&www, None, None), "GET", "/%2e%2e/secret.txt", false)
                 .await
                 .status(),
             StatusCode::NOT_FOUND
         );
         assert_eq!(
-            get(app(&www, None), "POST", "/", false).await.status(),
+            get(app(&www, None, None), "POST", "/", false)
+                .await
+                .status(),
             StatusCode::METHOD_NOT_ALLOWED
         );
     }
@@ -203,7 +221,7 @@ mod tests {
         )
         .unwrap();
         let map = load_routes(&json).unwrap();
-        let app = app(&dir, Some((&dir, map)));
+        let app = app(&dir, Some((&dir, map)), None);
         assert_eq!(
             get(app.clone(), "GET", "/", false).await.status(),
             StatusCode::OK

@@ -11,7 +11,18 @@
 - 数値（精度など）は、測った方法と一緒に書く。測っていない数値は書かない
 - ユーザーの動画や個人データの中身はここに書かない（置き場所だけ書く）
 
-## 現在（2026-12-15 更新: 推定の複数スレッド化）
+## 現在（2026-12-15 更新: Mac で動画を受けて解析するジョブ）
+
+ブランチ `claude/serve-jobs`。crimb-serve に `CRIMB_JOBS_DIR` / `CRIMB_JOB_CMD` を付けると、`POST /api/jobs`（本体 = 動画、`X-Crimb: 1` 必須）で受け取り、`<CMD> <ジョブのディレクトリ>` を 1 件ずつ実行する（server/src/jobs.rs）。進み具合はログの `== 段名` 行。結果は `/jobs/<id>/`。課題の色は `POST /api/jobs/<id>/color`。
+
+- 判断済み（2026-12-15 ユーザー）: 動画は **自分の Tailscale tailnet 内の Mac にだけ** 送ってよい。サーバーは 127.0.0.1 待ち受け + `tailscale serve`（Funnel は使わない）
+- Mac 側（Git 管理外、`test-fixtures/private/exp/3d/`）: `job.sh` → `wall_build.py`（60 コマから人を YOLO で隠し SIFT で重ねた壁、DA3METRIC-LARGE の奥行き、法線のまとまりで面、ホールド候補）→ `wall_view.py`（view.html）。ポータル（8785）に「動画を Mac に送って解析」と進み具合・色の確認を追加（portal/jobs.js）
+- 測った値: 165310（別の壁、117MB）を Tailscale 経由のブラウザ（Playwright、390px）から送信し、完了まで 109 秒、外部リクエスト 0 件、色の保存まで確認（2026-12-15 00:55 JST）。165537 / 165310 とも 60/60 コマを位置合わせ
+- **未解決**: 面の傾斜は実測と合わない。165537 は手作業の geometry.json（7〜21° 前傾）に対し自動は −9〜+6°、165310 は見た目で明らかに前傾なのに ±5°。単眼の奥行きを広いパノラマにかけているのが原因の見込み。次は DA3 の多視点（人を隠した複数コマ）で形を出す。正解として壁 1 つの傾斜の実測をユーザーに依頼中
+- 未対応: 新しい壁での骨格・接触・荷重（runs/stage*.sh は pano 幅 1878 など今の壁の定数に依存）
+- チェック: cargo fmt / clippy / test 9 件、lint / typecheck / test / build
+
+## 前回（2026-12-15: 推定の複数スレッド化）
 
 ブランチ `claude/wasm-threads`。crimb-serve（server/）に COOP/COEP を付け、cross-origin isolation のときだけ onnxruntime-web（YOLO・深度）を CPU の数（上限 4）のスレッドで動かす（`src/pose/threads.ts`）。GitHub Pages は従来どおり 1 スレッド。ort の wasm と Worker 用 .mjs は `public/ort/`（fetch-models が置く）から読む。バンドル内の wasm を使うと Worker が `document is not defined` で落ちたため。
 

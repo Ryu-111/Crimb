@@ -19,7 +19,7 @@
 | ビルド | `npm run build` |
 | E2E | `npm run build && npm run e2e -- --grep-invert @pose` |
 | APK 用同期 | `npm run cap:sync`（ビルドは Actions の `android.yml`） |
-| 配信（Rust） | `npm run build && cargo run --release --manifest-path server/Cargo.toml -- dist`（127.0.0.1:18783。`CRIMB_ROUTES=routes.json` で一覧の URL だけ配信） |
+| 配信（Rust） | `npm run build && cargo run --release --manifest-path server/Cargo.toml -- dist`（127.0.0.1:18783。`CRIMB_ROUTES=routes.json` で一覧の URL だけ配信。`CRIMB_JOBS_DIR` と `CRIMB_JOB_CMD` で動画を受けて Mac で解析するジョブ） |
 
 **コミット前に必ず `npm run lint && npm run typecheck && npm test && npm run build` を通すこと。**
 UI を変えたら E2E（`e2e/app.spec.ts`）も更新・実行する。

@@ -56,6 +56,7 @@ pub fn router(jobs: Jobs) -> Router {
     Router::new()
         .route("/api/jobs", post(create).get(list))
         .route("/api/jobs/{id}", get(status))
+        .route("/api/jobs/{id}/result", get(result))
         .route("/api/jobs/{id}/color", post(set_color))
         .layer(DefaultBodyLimit::disable())
         .with_state(jobs)
@@ -100,6 +101,22 @@ fn extension(h: &HeaderMap) -> Option<&'static str> {
 
 async fn create(State(j): State<Jobs>, h: HeaderMap, body: Body) -> Res {
     check_header(&h)?;
+    let height = h
+        .get("x-crimb-height-cm")
+        .map(|value| {
+            value
+                .to_str()
+                .ok()
+                .and_then(|text| text.parse::<f64>().ok())
+                .filter(|height| (50.0..=250.0).contains(height))
+                .ok_or_else(|| {
+                    err(
+                        StatusCode::BAD_REQUEST,
+                        "身長を50〜250 cmで入力してください",
+                    )
+                })
+        })
+        .transpose()?;
     let ext = extension(&h).ok_or_else(|| {
         err(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -115,6 +132,12 @@ async fn create(State(j): State<Jobs>, h: HeaderMap, body: Body) -> Res {
     if let Err(e) = save(body, &path).await {
         let _ = fs::remove_dir_all(&dir).await;
         return Err(e);
+    }
+    if let Some(height) = height
+        && let Err(e) = fs::write(dir.join("height-cm.txt"), height.to_string()).await
+    {
+        let _ = fs::remove_dir_all(&dir).await;
+        return Err(err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()));
     }
     fs::write(dir.join("state"), "queued").await.ok();
     tokio::spawn(run(j.clone(), dir));
@@ -174,7 +197,10 @@ async fn read_job(dir: &Path, id: &str) -> Option<Value> {
         .unwrap_or("");
     let tail = lines[lines.len().saturating_sub(TAIL)..].join("\n");
     let color = fs::read_to_string(dir.join("color.txt")).await.ok();
-    Some(json!({ "id": id, "state": state.trim(), "stage": stage, "tail": tail, "color": color }))
+    let video_hash = fs::read_to_string(dir.join("video.sha256")).await.ok();
+    Some(
+        json!({ "id": id, "state": state.trim(), "stage": stage, "tail": tail, "color": color, "videoHash": video_hash }),
+    )
 }
 
 async fn status(State(j): State<Jobs>, UrlPath(id): UrlPath<String>) -> Res {
@@ -185,6 +211,32 @@ async fn status(State(j): State<Jobs>, UrlPath(id): UrlPath<String>) -> Res {
         .await
         .map(Json)
         .ok_or_else(|| err(StatusCode::NOT_FOUND, "ジョブがありません"))
+}
+
+async fn result(State(j): State<Jobs>, UrlPath(id): UrlPath<String>) -> Res {
+    let missing = || err(StatusCode::NOT_FOUND, "解析結果がありません");
+    if !valid_id(&id) {
+        return Err(missing());
+    }
+    let dir = j.dir.join(id);
+    if fs::read_to_string(dir.join("state")).await.as_deref().ok() != Some("done") {
+        return Err(missing());
+    }
+    let path = dir.join("result.json");
+    let size = fs::metadata(&path).await.map_err(|_| missing())?.len();
+    if size > 16 * 1024 * 1024 {
+        return Err(err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "解析結果が大きすぎます",
+        ));
+    }
+    let bytes = fs::read(path).await.map_err(|_| missing())?;
+    serde_json::from_slice(&bytes).map(Json).map_err(|_| {
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "解析結果を読み込めません",
+        )
+    })
 }
 
 async fn list(State(j): State<Jobs>) -> Res {
@@ -324,6 +376,37 @@ mod tests {
             .unwrap()
             .to_string();
         assert_eq!(wait_state(&app, &id).await["state"], "failed");
+    }
+
+    #[tokio::test]
+    async fn passes_height_and_returns_completed_result() {
+        let (app, _) = setup(
+            r#"test "$(cat "$1/height-cm.txt")" = 172.5 &&
+            printf '{"wall":{"vertices":[],"triangles":[]},"advice":[]}' > "$1/result.json""#,
+        );
+        let request = |height: &'static str| {
+            Request::post("/api/jobs")
+                .header("content-type", "video/webm")
+                .header("x-crimb", "1")
+                .header("x-crimb-height-cm", height)
+                .body(Body::from("video"))
+                .unwrap()
+        };
+        let bad = app.clone().oneshot(request("NaN")).await.unwrap();
+        assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+        let accepted = json_of(app.clone().oneshot(request("172.5")).await.unwrap()).await;
+        let id = accepted["id"].as_str().unwrap();
+        assert_eq!(wait_state(&app, id).await["state"], "done");
+        let result = app
+            .oneshot(
+                Request::get(format!("/api/jobs/{id}/result"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(result.status(), StatusCode::OK);
+        assert_eq!(json_of(result).await["advice"], json!([]));
     }
 
     #[tokio::test]

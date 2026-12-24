@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Hold, Hsv } from '../analysis/route'
 import type { Advice, Metrics, PoseTrack } from '../analysis/types'
+import type { ArchResult } from '../lib/arch'
 
 export interface SessionMeta {
   problemName: string
@@ -21,6 +22,11 @@ export interface SessionRecord extends SessionMeta {
   hasVideo: boolean
   /** 課題のホールド（3D 表示でタップした色と、選んだコマから拾った位置）。インデックスは不要なのでスキーマ変更なし */
   route?: SavedRoute
+  /** Mac の Arch 解析の結果（壁の三角形メッシュと時刻付きの助言）。インデックスは不要なのでスキーマ変更なし */
+  arch?: ArchResult
+  archJobId?: string
+  /** Arch に入力した身長（cm） */
+  heightCm?: number
 }
 
 export interface SavedRoute {

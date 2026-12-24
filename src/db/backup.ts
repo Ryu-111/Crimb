@@ -69,7 +69,7 @@ const isFrame = (f: unknown) =>
 const isPosInt = (x: unknown): x is number => isNum(x) && Number.isInteger(x) && x > 0
 
 /** 姿勢データ。再解析と 3D 表示が前提にしている形（fps・寸法・時刻の順序・カメラのずれの長さ）まで確認する */
-function isTrack(t: unknown): boolean {
+export function isTrack(t: unknown): t is TrackRecord['track'] {
   if (!isObj(t) || !isNum(t.fps) || t.fps <= 0 || t.fps > 1000 || !isPosInt(t.width) || !isPosInt(t.height)) return false
   const frames = t.frames
   if (!Array.isArray(frames) || frames.length > MAX_FRAMES || !frames.every(isFrame)) return false

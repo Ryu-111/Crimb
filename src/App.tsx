@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { HashRouter, NavLink, Route, Routes } from 'react-router-dom'
+import { HashRouter, NavLink, Route, Routes, useMatch } from 'react-router-dom'
 import { DraftProvider } from './lib/draft'
 import Home from './routes/Home'
 import NewSession from './routes/NewSession'
@@ -7,6 +7,7 @@ import { DraftResult, SavedResult } from './routes/Result'
 import Growth from './routes/Growth'
 import Settings from './routes/Settings'
 import Problem from './routes/Problem'
+import MacResult from './routes/MacResult'
 
 // 姿勢推定ライブラリは解析画面でだけ読み込む
 const Analyze = lazy(() => import('./routes/Analyze'))
@@ -22,7 +23,18 @@ export default function App() {
   return (
     <HashRouter>
       <DraftProvider>
-        <div className="mx-auto flex h-full max-w-xl flex-col">
+        <Shell />
+      </DraftProvider>
+    </HashRouter>
+  )
+}
+
+function Shell() {
+  // Mac の結果は PC では動画と 3D を横に並べるので広く使う
+  const wide = useMatch('/mac-result/:id')
+  return (
+    <>
+        <div className={`mx-auto flex h-full ${wide ? 'max-w-xl lg:max-w-7xl' : 'max-w-xl'} flex-col`}>
           <main className="flex-1 overflow-y-auto px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4">
             <Routes>
               <Route path="/" element={<Home />} />
@@ -37,6 +49,7 @@ export default function App() {
               />
               <Route path="/result" element={<DraftResult />} />
               <Route path="/session/:id" element={<SavedResult />} />
+              <Route path="/mac-result/:id" element={<MacResult />} />
               <Route path="/problem/:name" element={<Problem />} />
               <Route path="/growth" element={<Growth />} />
               <Route path="/settings" element={<Settings />} />
@@ -60,7 +73,6 @@ export default function App() {
             ))}
           </nav>
         </div>
-      </DraftProvider>
-    </HashRouter>
+    </>
   )
 }

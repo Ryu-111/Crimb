@@ -30,3 +30,4 @@ public/models/
 # yomiyasu（日本語推敲スキル）の作業フォルダ
 .yomiyasu/
 public/ort/
+__pycache__/

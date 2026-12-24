@@ -13,6 +13,9 @@ updates:
     ignore:
       # scripts/vision-local.mjs がバンドルのハッシュでログ送信の除去を確認している。上げるときは送信経路を確かめて手で更新する
       - dependency-name: "@mediapipe/tasks-vision"
+      # typescript-eslint が TypeScript 7 に対応するまで major は上げない
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { analyze } from '../analysis/metrics'
 import type { Analysis, PoseTrack } from '../analysis/types'
 import AdviceList from '../components/AdviceList'
+import ArchSection from '../components/ArchSection'
 import MetaFields from '../components/MetaFields'
 import MetricGrid from '../components/MetricGrid'
 import MoveList from '../components/MoveList'
@@ -14,6 +15,7 @@ import { db, deleteSession, previousSession, saveSession, type SavedRoute, type 
 import { useDraft } from '../lib/draft'
 import { formatDate } from '../lib/format'
 import { useObjectUrl } from '../lib/useObjectUrl'
+import type { ArchResult } from '../lib/arch'
 
 interface ViewProps {
   meta: SessionMeta
@@ -24,10 +26,19 @@ interface ViewProps {
   route?: SavedRoute
   onRouteChange?: (route: SavedRoute | undefined) => void
   sessionId?: number
+  arch?: ArchResult
+  archJobId?: string
+  heightCm?: number
+  /** Mac 解析の進み具合を見分けるキー（下書きは draft.url、保存済みは session:<id>） */
+  archKey: string
+  /** Mac に送れる動画（端末に動画を保存していない記録には無い） */
+  video?: Blob
   children?: React.ReactNode
 }
 
-function ResultView({ meta, createdAt, track, analysis, videoUrl, route, onRouteChange, sessionId, children }: ViewProps) {
+function ResultView({ meta, createdAt, track, analysis, videoUrl, route, onRouteChange, sessionId, video, arch, archJobId, heightCm, archKey, children }: ViewProps) {
+  const { arch: job, startArch, cancelArch } = useDraft()
+  const currentJob = job?.key === archKey ? job : undefined
   const { metrics, advice } = analysis
   const overlay = useRef<VideoOverlayHandle>(null)
   const seek = videoUrl ? (t: number) => overlay.current?.seek(t) : undefined
@@ -49,6 +60,18 @@ function ResultView({ meta, createdAt, track, analysis, videoUrl, route, onRoute
       <div>
         <h2 className="mb-2 font-semibold">改善ポイント</h2>
         <AdviceList advice={advice} onJump={seek} />
+      </div>
+      <div>
+        <h2 className="mb-2 font-semibold">Mac で壁の 3D と助言（Arch）</h2>
+        <ArchSection
+          result={currentJob?.result ?? arch}
+          resultJobId={currentJob?.result ? currentJob.jobId : archJobId}
+          heightCm={currentJob?.result ? currentJob.heightCm : heightCm}
+          job={currentJob}
+          onSend={video ? (cm) => startArch(archKey, video, cm, sessionId) : undefined}
+          onCancel={cancelArch}
+          onSeek={seek}
+        />
       </div>
       {analysis.moves.length > 0 && (
         <div>
@@ -89,7 +112,7 @@ function ResultView({ meta, createdAt, track, analysis, videoUrl, route, onRoute
 
 /** 解析直後（未保存） */
 export function DraftResult() {
-  const { draft } = useDraft()
+  const { draft, arch, attachArch } = useDraft()
   const navigate = useNavigate()
   const [keepVideo, setKeepVideo] = useState(false)
   const [saveError, setSaveError] = useState<string>()
@@ -97,6 +120,7 @@ export function DraftResult() {
   const [route, setRoute] = useState<SavedRoute>()
   if (!draft?.track || !draft.analysis || !draft.createdAt) return <Navigate to="/new" replace />
   const { track, analysis, createdAt } = draft
+  const macDone = arch?.key === draft.url && arch.result ? arch : undefined
 
   const save = async () => {
     setSaving(true)
@@ -111,6 +135,7 @@ export function DraftResult() {
           thumbnail: draft.thumbnail,
           hasVideo: !!video,
           route,
+          ...(macDone ? { arch: macDone.result, archJobId: macDone.jobId, heightCm: macDone.heightCm } : {}),
         },
         track,
         video,
@@ -132,6 +157,8 @@ export function DraftResult() {
     }
     // draft はここでは消さない（React Router の遷移は transition 扱いのため、先に draft が消えて
     // /new へリダイレクトされてしまう）。次の解析開始時に置き換えられ、そのとき Object URL も破棄される
+    // Mac の解析がまだ終わっていなければ、終わったときにこの記録へ書き込む
+    if (!macDone) attachArch(draft.url, id)
     navigate(`/session/${id}`, { replace: true })
   }
 
@@ -144,6 +171,8 @@ export function DraftResult() {
       videoUrl={draft.url}
       route={route}
       onRouteChange={setRoute}
+      video={draft.file}
+      archKey={draft.url}
     >
       <div className="space-y-3 rounded-xl bg-slate-800/50 p-4">
         <label className="flex items-center gap-2 text-sm">
@@ -180,6 +209,7 @@ export function SavedResult() {
   const video = useLiveQuery(() => db.videos.get(id), [id])
   const videoUrl = useObjectUrl(video?.blob)
   const [editing, setEditing] = useState<SessionMeta>()
+  const { arch: job } = useDraft()
 
   // 解析ロジックが改善されたときに古い記録にも新しい改善案を出せるよう、保存済みの姿勢から再計算
   const analysis = useMemo(
@@ -221,6 +251,11 @@ export function SavedResult() {
       route={session.route}
       onRouteChange={(r) => db.sessions.update(id, { route: r }).catch(() => {})}
       sessionId={id}
+      video={video?.blob}
+      arch={session.arch}
+      archJobId={session.archJobId}
+      heightCm={session.heightCm}
+      archKey={job?.sessionId === id ? job.key : `session:${id}`}
     >
       {editing ? (
         <div className="space-y-3 rounded-xl bg-slate-800/50 p-4">

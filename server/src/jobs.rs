@@ -90,6 +90,30 @@ fn new_id() -> String {
     format!("{}-{:06x}", t.as_secs(), t.subsec_nanos() & 0xff_ffff)
 }
 
+async fn reserve_job_dir(
+    root: &Path,
+    mut next_id: impl FnMut() -> String,
+) -> std::io::Result<(String, PathBuf)> {
+    const ATTEMPTS: usize = 16;
+    fs::create_dir_all(root).await?;
+    let mut last = None;
+    for _ in 0..ATTEMPTS {
+        let id = next_id();
+        let path = root.join(&id);
+        match fs::create_dir(&path).await {
+            Ok(()) => return Ok((id, path)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => last = Some(e),
+            Err(e) => return Err(e),
+        }
+    }
+    Err(last.unwrap_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "could not reserve job directory",
+        )
+    }))
+}
+
 fn extension(h: &HeaderMap) -> Option<&'static str> {
     match h.get(header::CONTENT_TYPE)?.to_str().ok()? {
         "video/mp4" => Some("mp4"),
@@ -123,9 +147,7 @@ async fn create(State(j): State<Jobs>, h: HeaderMap, body: Body) -> Res {
             "mp4 / mov / webm の動画を送ってください",
         )
     })?;
-    let id = new_id();
-    let dir = j.dir.join(&id);
-    fs::create_dir_all(&dir)
+    let (id, dir) = reserve_job_dir(&j.dir, new_id)
         .await
         .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
     let path = dir.join(format!("input.{ext}"));
@@ -287,9 +309,18 @@ mod tests {
     use tower::ServiceExt;
 
     fn setup(script: &str) -> (Router, PathBuf) {
-        let base =
-            std::env::temp_dir().join(format!("crimb-jobs-{}-{}", std::process::id(), new_id()));
-        std::fs::create_dir_all(base.join("jobs")).unwrap();
+        static NEXT_FIXTURE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let pid = std::process::id();
+        let base = loop {
+            let sequence = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let base = std::env::temp_dir().join(format!("crimb-jobs-{pid}-{sequence}"));
+            match std::fs::create_dir(&base) {
+                Ok(()) => break base,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => panic!("failed to create test fixture: {error}"),
+            }
+        };
+        std::fs::create_dir(base.join("jobs")).unwrap();
         let cmd = base.join("cmd.sh");
         std::fs::write(&cmd, format!("#!/bin/sh\n{script}\n")).unwrap();
         #[cfg(unix)]
@@ -439,6 +470,23 @@ mod tests {
             std::fs::read_dir(dir).unwrap().count(),
             0,
             "失敗した送信はディレクトリを残さない"
+        );
+    }
+
+    #[tokio::test]
+    async fn reserve_job_dir_skips_existing_id_and_keeps_bytes() {
+        let (_, dir) = setup("true");
+        std::fs::create_dir_all(dir.join("job-a")).unwrap();
+        std::fs::write(dir.join("job-a").join("input.mp4"), b"synthetic").unwrap();
+        let mut ids = ["job-a", "job-b"].into_iter();
+        let (id, path) = reserve_job_dir(&dir, || ids.next().unwrap().to_string())
+            .await
+            .unwrap();
+        assert_eq!(id, "job-b");
+        assert_eq!(path, dir.join("job-b"));
+        assert_eq!(
+            std::fs::read(dir.join("job-a").join("input.mp4")).unwrap(),
+            b"synthetic"
         );
     }
 

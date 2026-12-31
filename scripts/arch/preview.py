@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -47,15 +48,16 @@ def rotation_of(stream):
 
 def frame_rate(stream):
     for key in ("avg_frame_rate", "r_frame_rate"):
-        value = stream.get(key) or ""
-        if "/" in value:
-            num, den = value.split("/", 1)
-            try:
-                fps = float(num) / float(den)
-                if fps > 0:
-                    return fps
-            except (ValueError, ZeroDivisionError):
-                pass
+        value = stream.get(key)
+        if not isinstance(value, str) or "/" not in value:
+            continue
+        num, den = value.split("/", 1)
+        try:
+            fps = float(num) / float(den)
+        except (ValueError, ZeroDivisionError):
+            continue
+        if math.isfinite(fps) and fps > 0:
+            return fps
     return 30.0
 
 
@@ -65,7 +67,10 @@ def duration_of(data, stream):
         duration = (data.get("format") or {}).get("duration")
     if duration is None:
         raise RuntimeError("duration unavailable")
-    return float(duration)
+    value = float(duration)
+    if not math.isfinite(value) or value <= 0:
+        raise RuntimeError(f"invalid duration: {duration}")
+    return value
 
 
 def even(value):
@@ -151,16 +156,17 @@ def main(argv=None):
             if out_size >= src_size:
                 raise RuntimeError(f"preview not smaller ({out_size} >= {src_size})")
 
-            if os.path.exists(dst):
+            try:
+                os.link(tmp, dst)
+            except FileExistsError:
                 print(f"preview: exists, skipping: {dst}")
                 return 0
-            os.replace(tmp, dst)
             print(f"preview: created {dst}")
             return 0
         finally:
             if os.path.exists(tmp):
                 os.remove(tmp)
-    except (subprocess.CalledProcessError, RuntimeError, KeyError, ValueError) as exc:
+    except (subprocess.CalledProcessError, RuntimeError, KeyError, ValueError, OSError) as exc:
         print(f"preview: {exc}", file=sys.stderr)
         return 1
 
